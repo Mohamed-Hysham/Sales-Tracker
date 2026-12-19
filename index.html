@@ -72,6 +72,11 @@ td.a{text-align:right}td.a button{margin-left:6px;padding:5px 11px;font-size:13p
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:22px}
 .err{color:var(--dg);font-size:13px;margin-top:10px}
 svg text{fill:var(--mu);font-size:11px}
+#acct{display:none;font-size:12px;color:var(--mu);padding:0 8px;word-break:break-all}
+#acct button{margin-top:6px;padding:4px 10px;font-size:12px}
+#navu{display:none}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:30;font-size:13px}
+body.ro button.p,body.ro td.a button:not([data-act="assets"]):not([data-act="hist"]),body.ro [data-act="cedit"],body.ro button[onclick^="sample"],body.ro button[onclick^="rmSample"]{display:none}
 @media (max-width:820px){
 header{position:sticky;top:env(safe-area-inset-top,0px);width:auto;bottom:auto;border-right:0;border-bottom:1px solid var(--bd);padding:12px 16px}
 .bar{flex-direction:row;align-items:center}
@@ -82,14 +87,20 @@ main{margin-left:0;padding:20px 16px 100px}
 h2{font-size:22px}
 .head input,.head select{min-width:0;flex:1}
 }
-</style></head><body>
+</style>
+<script>
+/* ===== FIREBASE CONFIG: paste your own values below. Leave the PASTE_ values unchanged to run without cloud sync. ===== */
+window.FBC={apiKey:"AIzaSyAIlzgPC62F5Ac0zoqSCZJrje51l6HXXkw",authDomain:"sales-tracker-4cbb2.firebaseapp.com",projectId:"sales-tracker-4cbb2",storageBucket:"sales-tracker-4cbb2.firebasestorage.app",messagingSenderId:"736677877886",appId:"1:736677877886:web:8c33e312d9905b9f12e02f"};
+</script>
+</head><body>
 <header><div class="bar"><span class="logo"><i>ST</i>Sales Tracker</span>
-<nav><a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></a><a href="#customers" data-r="customers"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Customers</span></a><a href="#sales" data-r="sales"><svg viewBox="0 0 24 24"><path d="M4 3h16v18l-3-2-2.5 2L12 19l-2.5 2L7 19l-3 2z"/><path d="M8 8h8M8 12h8"/></svg><span>Sales</span></a></nav></div></header>
+<nav><a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></a><a href="#customers" data-r="customers"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Customers</span></a><a href="#sales" data-r="sales"><svg viewBox="0 0 24 24"><path d="M4 3h16v18l-3-2-2.5 2L12 19l-2.5 2L7 19l-3 2z"/><path d="M8 8h8M8 12h8"/></svg><span>Sales</span></a><a href="#users" data-r="users" id="navu"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Users</span></a></nav><div id="acct"></div></div></header>
 <main id="app"></main><div id="modal"></div>
 <script>
 var db={customers:[],sales:[],assets:[],posm:[],cur:'$'},route='dashboard',q='',period='all',vc=null,ex={},sf={from:'',to:'',prod:''};
 try{var s=localStorage.getItem('salestracker');if(s)db=Object.assign(db,JSON.parse(s))}catch(e){}
-function save(){try{localStorage.setItem('salestracker',JSON.stringify(db))}catch(e){}}
+var FB={on:!!(window.FBC&&FBC.apiKey&&FBC.apiKey.indexOf('PASTE')!==0),checking:true,cols:['customers','sales','assets','posm'],last:{},user:null};
+function save(){if(FB.on){sync();return}try{localStorage.setItem('salestracker',JSON.stringify(db))}catch(e){}}
 var $=function(i){return document.getElementById(i)};
 function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
@@ -97,32 +108,46 @@ function fmt(n){return esc(db.cur)+Number(n||0).toLocaleString(undefined,{minimu
 function cust(id){var c=db.customers.find(function(x){return x.id===id});return c?c.name:'(removed customer)'}
 function today(){return new Date().toISOString().slice(0,10)}
 
-function go(){route=(location.hash||'#dashboard').slice(1);if(['dashboard','customers','sales'].indexOf(route)<0)route='dashboard';q='';vc=null;
+function go(){route=(location.hash||'#dashboard').slice(1);if(['dashboard','customers','sales','users'].indexOf(route)<0)route='dashboard';q='';vc=null;
 document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.r===route)});render()}
 window.addEventListener('hashchange',go);
 
-function render(){var a=$('app');a.innerHTML=route==='dashboard'?dash():route==='customers'?(vc?assetPage():custPage()):salesPage();
+function render(){if(FB.on&&!FB.user){loginUI();return}if(FB.on&&!(FB.prof&&FB.prof.active)){gateUI();return}if(route==='users'&&!(FB.prof&&FB.prof.role==='admin'))route='dashboard';var a=$('app');a.innerHTML=route==='dashboard'?dash():route==='customers'?(vc?assetPage():custPage()):route==='users'?usersPage():salesPage();
 if(route==='customers'&&!vc)drawCust();if(route==='customers'&&vc)drawCS();if(route==='sales')drawSales()}
 
 /* ---------- Dashboard ---------- */
-function filtered(){if(period==='all')return db.sales;var cut=new Date(Date.now()-period*864e5).toISOString().slice(0,10);return db.sales.filter(function(x){return x.date>=cut})}
+var df={from:'',to:''};
+function filtered(){return db.sales.filter(function(x){return(!df.from||x.date>=df.from)&&(!df.to||x.date<=df.to)})}
+function setPeriod(v){period=v;var t=new Date();df.from='';df.to='';
+if(v==='30'||v==='90'||v==='365')df.from=new Date(Date.now()-v*864e5).toISOString().slice(0,10);
+else if(v==='ytd')df.from=t.getFullYear()+'-01-01';
+else if(v==='month')df.from=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-01';
+render()}
+function setFrom(v){df.from=v;period='custom';render()}
+function setTo(v){df.to=v;period='custom';render()}
+function topCard(S,byC){var pc={};S.forEach(function(x){var o=pc[x.product]=pc[x.product]||{};o[x.customerId]=(o[x.customerId]||0)+ +x.amount});
+var tp=Object.keys(pc).map(function(p){var b=null;Object.keys(pc[p]).forEach(function(c){if(!b||pc[p][c]>b[1])b=[c,pc[p][c]]});return[p,b[0],b[1]]}).sort(function(a,b){return b[2]-a[2]}).slice(0,8),
+tc=topN(byC,1)[0];
+return'<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 4px">Top customer per product</h3><p style="color:var(--mu);margin:0 0 10px">The customer with the highest sales for each product, within the selected dates.'+(tc?' Highest overall: <b style="color:var(--tx)">'+esc(tc[0])+'</b> ('+fmt(tc[1])+').':'')+'</p><div class="tw">'+(tp.length?'<table style="min-width:420px"><thead><tr><th>Product</th><th>Top customer</th><th class="n">Sales</th></tr></thead><tbody>'+tp.map(function(r){return'<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(cust(r[1]))+'</td><td class="n">'+fmt(r[2])+'</td></tr>'}).join('')+'</tbody></table>':'<div class="empty">No sales in this date range</div>')+'</div></div>'}
 function topN(map,n){return Object.keys(map).map(function(k){return[k,map[k]]}).sort(function(a,b){return b[1]-a[1]}).slice(0,n)}
 function bars(list){if(!list.length)return'<div class="empty">No data yet</div>';var m=list[0][1]||1;
 return list.map(function(r){return'<div class="row"><span title="'+esc(r[0])+'">'+esc(r[0])+'</span><div class="track"><div class="fill" style="width:'+Math.max(2,r[1]/m*100)+'%"></div></div><b>'+fmt(r[1])+'</b></div>'}).join('')}
 function dash(){var S=filtered(),rev=0,units=0,inv={},byP={},byC={};
 S.forEach(function(x){rev+=+x.amount;units+=+x.qty;inv[x.id]=1;byP[x.product]=(byP[x.product]||0)+ +x.amount;var cn=cust(x.customerId);byC[cn]=(byC[cn]||0)+ +x.amount});
 var ni=Object.keys(inv).length;
-var months=[],d=new Date();d.setDate(1);for(var i=5;i>=0;i--){var t=new Date(d.getFullYear(),d.getMonth()-i,1);months.push(t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0'))}
-var mt=months.map(function(k){return db.sales.filter(function(x){return x.date.slice(0,7)===k}).reduce(function(s,x){return s+ +x.amount},0)});
-var mx=Math.max.apply(null,mt.concat([1])),svg='<svg viewBox="0 0 360 170" width="100%" role="img" aria-label="Monthly sales"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ac2)"/><stop offset="1" style="stop-color:var(--ac)"/></linearGradient></defs>';
-mt.forEach(function(v,i){var h=v/mx*115,x=14+i*57;svg+='<rect x="'+x+'" y="'+(135-h)+'" width="40" height="'+h+'" rx="6" fill="url(#g)"/><text x="'+(x+20)+'" y="152" text-anchor="middle">'+months[i].slice(2)+'</text>'+(v?'<text x="'+(x+20)+'" y="'+(129-h)+'" text-anchor="middle">'+Math.round(v).toLocaleString()+'</text>':'')});
+var ed=df.to?new Date(df.to+'T00:00:00'):new Date(),bd=df.from?new Date(df.from+'T00:00:00'):null,em=ed.getFullYear()*12+ed.getMonth(),bm=bd?bd.getFullYear()*12+bd.getMonth():em-5;
+if(bm>em)bm=em;if(em-bm>11)bm=em-11;
+var months=[],mi;for(mi=bm;mi<=em;mi++)months.push(Math.floor(mi/12)+'-'+String(mi%12+1).padStart(2,'0'));
+var mt=months.map(function(k){return S.filter(function(x){return x.date.slice(0,7)===k}).reduce(function(s,x){return s+ +x.amount},0)});
+var mx=Math.max.apply(null,mt.concat([1])),nb=months.length,st=332/nb,bw=Math.min(48,st*.7),svg='<svg viewBox="0 0 360 170" width="100%" role="img" aria-label="Monthly sales"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ac2)"/><stop offset="1" style="stop-color:var(--ac)"/></linearGradient></defs>';
+mt.forEach(function(v,i){var h=v/mx*115,x=14+i*st+(st-bw)/2,cx=x+bw/2;svg+='<rect x="'+x+'" y="'+(135-h)+'" width="'+bw+'" height="'+h+'" rx="6" fill="url(#g)"/><text x="'+cx+'" y="152" text-anchor="middle">'+months[i].slice(2)+'</text>'+(v?'<text x="'+cx+'" y="'+(129-h)+'" text-anchor="middle">'+(nb>6&&v>=1000?(v/1000).toFixed(1)+'k':Math.round(v).toLocaleString())+'</text>':'')});
 svg+='</svg>';
 var rec=S.slice().sort(function(a,b){return b.date.localeCompare(a.date)}).slice(0,6).map(function(x){return'<tr><td>'+esc(x.date)+'</td><td>'+esc(cust(x.customerId))+'</td><td>'+esc(x.product)+'</td><td class="n">'+fmt(x.amount)+'</td></tr>'}).join('');
-return'<div class="head"><h2>Dashboard</h2><select onchange="period=this.value;render()">'+[['all','All time'],['30','Last 30 days'],['90','Last 90 days'],['365','Last 12 months']].map(function(o){return'<option value="'+o[0]+'"'+(period===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'+sampBtn()+'</div>'
+return impCard()+'<div class="head"><h2>Dashboard</h2><select onchange="setPeriod(this.value)">'+[['all','All time'],['month','This month'],['30','Last 30 days'],['90','Last 90 days'],['ytd','This year'],['365','Last 12 months'],['custom','Custom range']].map(function(o){return'<option value="'+o[0]+'"'+(period===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><span style="color:var(--mu);font-size:13px">From</span><input type="date" value="'+df.from+'" onchange="setFrom(this.value)"><span style="color:var(--mu);font-size:13px">To</span><input type="date" value="'+df.to+'" onchange="setTo(this.value)">'+sampBtn()+'</div>'
 +'<div class="grid kpis"><div class="card kpi"><small>Total sales</small><b>'+fmt(rev)+'</b></div><div class="card kpi"><small>Invoices</small><b>'+ni+'</b></div><div class="card kpi"><small>Units sold</small><b>'+units.toLocaleString()+'</b></div><div class="card kpi"><small>Avg. invoice value</small><b>'+fmt(ni?rev/ni:0)+'</b></div><div class="card kpi"><small>Customers</small><b>'+db.customers.length+'</b></div></div>'
-+'<div class="grid two"><div class="card"><h3 style="margin:0 0 8px">Sales, last 6 months</h3>'+svg+'</div><div class="card"><h3 style="margin:0 0 8px">Top products</h3>'+bars(topN(byP,5))+'</div></div>'
++'<div class="grid two"><div class="card"><h3 style="margin:0 0 8px">Sales by month</h3>'+svg+'</div><div class="card"><h3 style="margin:0 0 8px">Top products</h3>'+bars(topN(byP,5))+'</div></div>'
 +'<div class="grid two"><div class="card"><h3 style="margin:0 0 8px">Top customers</h3>'+bars(topN(byC,5))+'</div><div class="card"><h3 style="margin:0 0 8px">Recent sales</h3><div class="tw">'+(rec?'<table style="min-width:420px"><tbody>'+rec+'</tbody></table>':'<div class="empty">No sales recorded</div>')+'</div></div></div>'
-+'<div class="card"><label style="color:var(--mu);font-size:13px">Currency symbol</label><input style="max-width:120px" value="'+esc(db.cur)+'" oninput="db.cur=this.value;save()" onchange="render()"></div><div class="card" style="margin-top:16px"><h3 style="margin:0 0 4px">Export data</h3><p style="color:var(--mu);margin:0 0 14px">Download your data as CSV files that open in Excel or Google Sheets.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="exp" data-id="customers">Customers</button><button data-act="exp" data-id="products">Products</button><button data-act="exp" data-id="sales">Sales</button><button data-act="exp" data-id="assets">Assets</button><button data-act="exp" data-id="posm">Point of sales material</button></div></div>'}
++topCard(S,byC)+'<div class="card"><label style="color:var(--mu);font-size:13px">Currency symbol</label><input style="max-width:120px" value="'+esc(db.cur)+'" oninput="db.cur=this.value;save()" onchange="render()"></div><div class="card" style="margin-top:16px"><h3 style="margin:0 0 4px">Export data</h3><p style="color:var(--mu);margin:0 0 14px">Download your data as CSV files that open in Excel or Google Sheets.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="exp" data-id="customers">Customers</button><button data-act="exp" data-id="products">Products</button><button data-act="exp" data-id="sales">Sales</button><button data-act="exp" data-id="assets">Assets</button><button data-act="exp" data-id="posm">Point of sales material</button></div></div>'}
 
 /* ---------- Customers ---------- */
 function custPage(){return'<div class="head"><h2>Customer Database</h2><input id="q" placeholder="Search customers" oninput="q=this.value;drawCust()"><button data-act="exp" data-id="customers">Export CSV</button><button class="p" onclick="custForm()">+ Add customer</button></div><div class="card tw" id="tbl"></div>'}
@@ -183,7 +208,7 @@ var n=$('f1').value.trim(),q2=parseInt($('f2').value,10);if(!n)return'Material n
 var r={name:n,qty:q2,date:$('f3').value,notes:$('f4').value.trim()};db.posm=db.posm||[];if(id)Object.assign(m,r);else{r.id=uid();r.customerId=vc;db.posm.push(r)}})}
 function logForm(id){var a=db.assets.find(function(x){return x.id===id});
 modal('Log maintenance &mdash; '+esc(a.name),'<label>Maintenance date *</label><input id="f1" type="date" value="'+today()+'"><label>Notes (work done, technician)</label><input id="f2">',function(){var d=$('f1').value;if(!d)return'Please choose a date.';a.log=a.log||[];a.log.push({id:uid(),date:d,note:$('f2').value.trim()})})}
-document.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var i=b.dataset.id,t=b.dataset.act;if(t==='assets'){vc=i;sf={from:'',to:'',prod:''};render()}else if(t==='log')logForm(i);else if(t==='hist'){ex[i]=!ex[i];render()}else if(t==='edit')assetForm(i);else if(t==='pedit')posmForm(i);else if(t==='cedit')custForm(i);else if(t==='exp')exp(i);else if(t==='expcs')expCS()});
+document.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var i=b.dataset.id,t=b.dataset.act;if(t==='assets'){vc=i;sf={from:'',to:'',prod:''};render()}else if(t==='log')logForm(i);else if(t==='hist'){ex[i]=!ex[i];render()}else if(t==='edit')assetForm(i);else if(t==='pedit')posmForm(i);else if(t==='cedit')custForm(i);else if(t==='exp')exp(i);else if(t==='expcs')expCS();else if(t==='utog')toggleUser(i);else if(t==='ureset')resetPw(i);else if(t==='mode'){FB.mode=i;FB.msg='';loginUI()}});
 
 /* ---------- Sales ---------- */
 function salesPage(){return'<div class="head"><h2>Sales Database</h2><input id="q" placeholder="Search product, customer" oninput="q=this.value;drawSales()"><button data-act="exp" data-id="sales">Export CSV</button><button class="p" onclick="saleForm()">+ Add sale</button></div><div class="card tw" id="tbl"></div>'}
@@ -202,7 +227,7 @@ if(id)Object.assign(x,r);else{r.id=uid();db.sales.push(r)}})}
 /* ---------- Modal, delete, sample ---------- */
 function modal(title,body,onSave){$('modal').innerHTML='<div class="ov"><div class="modal"><h3 style="margin:0">'+title+'</h3>'+body+'<div class="err" id="err"></div><div class="acts"><button onclick="closeM()">Cancel</button><button class="p" id="ok">Save</button></div></div></div>';
 var f=$('modal').querySelector('input,select');if(f)f.focus();
-$('ok').onclick=function(){var e=onSave();if(e){$('err').textContent=e;return}save();closeM();render()}}
+$('ok').onclick=function(){var e=onSave();if(e&&e.then){$('ok').disabled=true;e.then(function(m){if(m){$('err').textContent=m;$('ok').disabled=false}else{closeM();render()}});return}if(e){$('err').textContent=e;return}save();closeM();render()}}
 function closeM(){$('modal').innerHTML=''}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-del]');if(!b)return;
 if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Confirm?';setTimeout(function(){if(b.isConnected){b.classList.remove('arm');b.textContent=b.dataset.del[0]==='c'?'Remove':'Delete'}},3000);return}
@@ -225,5 +250,69 @@ cs.forEach(function(c,i){if(i%3===0){var lg=[],n=1+R(3);for(j=0;j<n;j++)lg.push(
 if(i%4===1)ps.push({id:uid()+'p'+i,sample:1,customerId:c.id,name:['Banner','Menu Board','Display Stand','Poster'][R(4)],qty:1+R(3),date:ago(R(150)),notes:''})});
 db.customers=db.customers.concat(cs);db.sales=db.sales.concat(ss);db.assets=db.assets.concat(as);db.posm=(db.posm||[]).concat(ps);
 save();render()}
-go();
+/* ---------- Firebase cloud sync (Authentication + Firestore) ---------- */
+function ss(o){return JSON.stringify(o,function(k,v){if(v&&typeof v==='object'&&!Array.isArray(v)){return Object.keys(v).sort().reduce(function(a,x){a[x]=v[x];return a},{})}return v})}
+function fbErr(e){var a=$('acct');if(a){a.style.display='block';a.innerHTML+='<div style="color:var(--dg);margin-top:6px">Sync error: '+esc(e&&e.code||e)+'</div>'}console.error(e)}
+function sync(){if(!FB.fs||!FB.user||!FB.prof||!FB.prof.active||FB.prof.role==='viewer')return;var fs=FB.fs,ops=[];
+FB.cols.forEach(function(c){var cur={},prev=FB.last[c]||{};(db[c]||[]).forEach(function(r){cur[r.id]=ss(r)});
+Object.keys(cur).forEach(function(id){if(prev[id]!==cur[id])ops.push(['set',fs.collection(c).doc(id),JSON.parse(cur[id])])});
+Object.keys(prev).forEach(function(id){if(!(id in cur))ops.push(['del',fs.collection(c).doc(id)])});FB.last[c]=cur});
+if(db.cur!==FB.cur){ops.push(['set',fs.collection('meta').doc('settings'),{cur:db.cur}]);FB.cur=db.cur}
+for(var i=0;i<ops.length;i+=400){var b=fs.batch();ops.slice(i,i+400).forEach(function(o){if(o[0]==='set')b.set(o[1],o[2]);else b.delete(o[1])});b.commit().catch(fbErr)}}
+function refresh(){if($('modal').innerHTML)return;if(route==='customers'&&!vc)drawCust();else if(route==='sales')drawSales();else render()}
+function startSync(){var fs=FB.fs;if(FB.local===undefined)FB.local=(db.customers.length||db.sales.length)?JSON.parse(JSON.stringify(db)):null;
+db.customers=[];db.sales=[];db.assets=[];db.posm=[];FB.last={};FB.cur=undefined;
+var a=$('acct');a.style.display='block';a.innerHTML=esc(FB.user.email)+'<br><button onclick="firebase.auth().signOut()">Sign out</button>';
+FB.un=FB.cols.map(function(c){return fs.collection(c).onSnapshot(function(s){var arr=[],m={};s.forEach(function(d){var r=d.data();r.id=d.id;arr.push(r);m[d.id]=ss(r)});db[c]=arr;FB.last[c]=m;refresh()},fbErr)});
+FB.un.push(fs.collection('meta').doc('settings').onSnapshot(function(d){if(d.exists&&d.data().cur!=null){db.cur=d.data().cur;FB.cur=db.cur}},fbErr));
+FB.un.push(fs.collection('users').onSnapshot(function(s){FB.users=s.docs.map(function(d){var r=d.data();r.id=d.id;return r});if(route==='users'&&!$('modal').innerHTML)render()},fbErr))}
+function stopSync(){(FB.un||[]).forEach(function(f){f()});FB.un=[];FB.last={};var a=$('acct');if(a)a.style.display='none'}
+function impCard(){var L=FB.on&&FB.local;if(!L)return'';return'<div class="card" style="margin-bottom:16px"><b>Data found in this browser</b><p style="color:var(--mu);margin:4px 0 12px">'+L.customers.length+' customers and '+L.sales.length+' sales are saved on this device only. Upload them to Firebase so they sync everywhere.</p><button class="p" onclick="impLocal()">Upload to Firebase</button> <button onclick="FB.local=null;render()">Dismiss</button></div>'}
+function impLocal(){var L=FB.local;FB.cols.forEach(function(c){var ids={};db[c].forEach(function(r){ids[r.id]=1});(L[c]||[]).forEach(function(r){if(!ids[r.id])db[c].push(r)})});FB.local=null;save();render()}
+function loginUI(){if(FB.checking){$('app').innerHTML='<div class="empty">Connecting&hellip;</div>';return}
+var L='display:block;margin:12px 0 6px;color:var(--mu);font-size:13px',up=FB.mode==='up';
+$('app').innerHTML='<div class="card" style="max-width:380px;margin:10vh auto"><h2 style="font-size:22px">'+(up?'Create account':'Sign in')+'</h2><p style="color:var(--mu)">'+(up?'Register to request access. An administrator must approve your account before you can see any data.':'Sign in with your account to open the tracker.')+'</p>'+(up?'<label style="'+L+'">Full name</label><input id="nm" autocomplete="name">':'')+'<label style="'+L+'">Email</label><input id="em" type="email" autocomplete="username"><label style="'+L+'">Password'+(up?' (6+ characters)':'')+'</label><input id="pw" type="password" autocomplete="'+(up?'new-password':'current-password')+'" onkeydown="event.keyCode==13&&'+(up?'doSignup()':'doLogin()')+'"><div class="err" id="le">'+esc(FB.msg||'')+'</div><div class="acts">'+(up?'':'<button onclick="forgotPw()">Forgot password?</button>')+'<button class="p" onclick="'+(up?'doSignup()':'doLogin()')+'">'+(up?'Create account':'Sign in')+'</button></div><p style="text-align:center;margin:16px 0 0;color:var(--mu);font-size:13px">'+(up?'Already have an account?':'New here?')+' <a data-act="mode" data-id="'+(up?'in':'up')+'" style="color:var(--ac);font-weight:600;cursor:pointer">'+(up?'Sign in':'Create an account')+'</a></p></div>'}
+function doSignup(){var n=$('nm').value.trim(),e=$('em').value.trim(),p=$('pw').value;$('le').textContent='';
+if(!n||!e||p.length<6){$('le').textContent='Enter your name, email and a password of at least 6 characters.';return}
+FB.pendingName=n;firebase.auth().createUserWithEmailAndPassword(e,p).catch(function(x){FB.pendingName='';$('le').textContent=x.code==='auth/email-already-in-use'?'That email already has an account. Use Sign in.':x.code==='auth/weak-password'?'Password must be at least 6 characters.':x.code==='auth/invalid-email'?'Enter a valid email address.':'Could not create account: '+(x.code||x.message)})}
+function doLogin(){$('le').textContent='';firebase.auth().signInWithEmailAndPassword($('em').value.trim(),$('pw').value).catch(function(e){$('le').textContent=/credential|password|user-not-found/.test(e.code||'')?'Wrong email or password.':'Sign in failed: '+(e.code||e.message)})}
+function loadJS(u){return new Promise(function(ok,no){var t=document.createElement('script');t.src=u;t.onload=ok;t.onerror=no;document.head.appendChild(t)})}
+async function initFB(){if(!FB.on)return;
+try{var B='https://www.gstatic.com/firebasejs/10.12.2/';
+for(var f of['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'])await loadJS(B+f);
+firebase.initializeApp(FBC);FB.fs=firebase.firestore();
+firebase.auth().onAuthStateChanged(function(u){FB.checking=false;FB.user=u;
+if(FB.local===undefined)FB.local=(db.customers.length||db.sales.length)?JSON.parse(JSON.stringify(db)):null;
+if(FB.unp){FB.unp();FB.unp=null}FB.prof=null;FB.syncing=false;stopSync();db.customers=[];db.sales=[];db.assets=[];db.posm=[];applyRole();
+if(u)watchProfile();render()})}
+catch(e){FB.checking=false;FB.msg='Could not connect to Firebase. Check your internet connection and the config values.';render()}}
+/* ---------- Users, roles and access ---------- */
+function flash(m){var d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},3500)}
+function applyRole(){var p=FB.prof,ok=!!(FB.on&&FB.user&&p&&p.active);document.body.classList.toggle('ro',!!(ok&&p.role==='viewer'));
+var n=$('navu');if(n)n.style.display=ok&&p.role==='admin'?'flex':'none';
+var a=$('acct');if(a){if(ok){a.style.display='block';a.innerHTML=esc(FB.user.email)+' &middot; '+esc(p.role)+'<br><button onclick="firebase.auth().signOut()">Sign out</button>'}else a.style.display='none'}}
+function watchProfile(){var ref=FB.fs.collection('users').doc(FB.user.uid),em=(FB.user.email||'').toLowerCase();
+FB.unp=ref.onSnapshot(function(d){
+if(!d.exists){ref.set({email:em,name:FB.pendingName||'',role:'admin',active:true,created:today()}).catch(function(){return ref.set({email:em,name:FB.pendingName||'',role:'viewer',active:false,requested:today()})}).catch(fbErr);FB.prof=null;render();return}
+FB.prof=d.data();
+if(FB.prof.active){if(!FB.syncing){FB.syncing=true;startSync()}}else{stopSync();FB.syncing=false;db.customers=[];db.sales=[];db.assets=[];db.posm=[]}
+applyRole();render()},fbErr)}
+function gateUI(){var p=FB.prof;$('app').innerHTML='<div class="card" style="max-width:420px;margin:10vh auto;text-align:center"><h2 style="font-size:20px">'+(!p?'Checking your access&hellip;':p.requested?'Waiting for approval':'Access disabled')+'</h2>'+(p?'<p style="color:var(--mu)">Your account ('+esc(FB.user.email)+') does not have access yet. An administrator can allow it from the Users page. This screen updates by itself once access is granted.</p>':'')+'<div class="acts" style="justify-content:center"><button onclick="firebase.auth().signOut()">Sign out</button></div></div>'}
+function forgotPw(){var e=$('em').value.trim();if(!e){$('le').textContent='Enter your email above first.';return}
+firebase.auth().sendPasswordResetEmail(e).then(function(){$('le').style.color='var(--tx)';$('le').textContent='Password reset email sent. Check your inbox.'}).catch(function(x){$('le').textContent='Could not send: '+(x.code||x.message)})}
+function usersPage(){var me=FB.user&&FB.user.uid,U=(FB.users||[]).slice().sort(function(a,b){return(a.active?1:0)-(b.active?1:0)||String(a.email).localeCompare(b.email)});
+return'<div class="head"><h2>Users</h2><button class="p" onclick="userForm()">+ Add user</button></div><div class="card tw">'+(U.length?'<table><thead><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>'+U.map(function(u){var self=u.id===me;
+return'<tr><td><div class="av"><i>'+esc((u.name||u.email||'?').charAt(0).toUpperCase())+'</i><div><b>'+esc(u.name||u.email)+'</b>'+(self?' <span class="chip">You</span>':'')+'<div style="color:var(--mu);font-size:12px">'+esc(u.email)+'</div></div></div></td><td><select style="width:auto;min-width:0" data-uid="'+u.id+'" onchange="setRole(this)"'+(self?' disabled':'')+'>'+['admin','editor','viewer'].map(function(r){return'<option'+(u.role===r?' selected':'')+'>'+r+'</option>'}).join('')+'</select></td><td>'+(u.active?'<span class="chip g">Active</span>':u.requested?'<span class="chip a">Pending approval</span>':'<span class="chip r">Disabled</span>')+'</td><td class="a">'+(self?'':'<button data-act="utog" data-id="'+u.id+'">'+(u.active?'Disable':u.requested?'Approve':'Enable')+'</button>')+'<button data-act="ureset" data-id="'+u.id+'">Reset password</button></td></tr>'}).join('')+'</tbody></table>':'<div class="empty">No users yet.</div>')+'</div><p style="color:var(--mu);font-size:13px;margin-top:12px">Admin: manages users and all data. Editor: adds and edits data. Viewer: can only view and export.</p>'}
+function setRole(sel){FB.fs.collection('users').doc(sel.dataset.uid).update({role:sel.value}).then(function(){flash('Role updated')}).catch(fbErr)}
+function toggleUser(id){var u=(FB.users||[]).find(function(x){return x.id===id});if(!u)return;
+FB.fs.collection('users').doc(id).update(u.active?{active:false}:{active:true,requested:firebase.firestore.FieldValue.delete()}).catch(fbErr)}
+function resetPw(id){var u=(FB.users||[]).find(function(x){return x.id===id});if(u)firebase.auth().sendPasswordResetEmail(u.email).then(function(){flash('Password reset email sent to '+u.email)}).catch(fbErr)}
+function userForm(){modal('Add user','<label>Full name</label><input id="f1"><label>Email *</label><input id="f2" type="email"><label>Temporary password * (6+ characters)</label><input id="f3" type="text" autocomplete="off"><label>Role</label><select id="f4"><option>editor</option><option>viewer</option><option>admin</option></select>',function(){
+var n=$('f1').value.trim(),e=$('f2').value.trim().toLowerCase(),p=$('f3').value;
+if(!e||p.length<6)return'Enter an email and a password of at least 6 characters.';return addUser(n,e,p,$('f4').value)})}
+async function addUser(n,e,p,r){try{var a2=firebase.apps.filter(function(a){return a.name==='second'})[0]||firebase.initializeApp(FBC,'second');
+var c=await a2.auth().createUserWithEmailAndPassword(e,p);await a2.auth().signOut();
+await FB.fs.collection('users').doc(c.user.uid).set({email:e,name:n,role:r,active:true,created:today()});flash('User added. Share the temporary password with them.');return''}
+catch(x){return x.code==='auth/email-already-in-use'?'That email already has an account. Ask them to sign in once, then approve them in the list.':x.code==='auth/weak-password'?'Password must be at least 6 characters.':x.code==='auth/invalid-email'?'Enter a valid email address.':'Could not add user: '+(x.code||x.message)}}
+go();initFB();
 </script></body></html>
